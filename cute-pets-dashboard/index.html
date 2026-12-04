@@ -499,7 +499,10 @@ const WS_ALIASES = { 'كانيفا جاف 300 جم': ['كانيفا 370 جم', '
 const WS_PRICES_FROM = '2026-09';
 // wholesale brand promotions: free pieces given with each carton sold in the stores. The gifts go out of the store's sachet
 // sales at no price; their wholesale value is taken off what the store pays wholesale, so the wholesale center carries the offer.
-const WS_PROMOS = [{ brand: 'ronron', from: '2026-11', to: null, only: /عرض/, pack: 12, free: 2, label: 'عرض رون رون: ظرفان هدية مع الكرتون' }];   // only: the offer's own products (named «عرض …»)
+const WS_PROMOS = [];   // name-based rule (free pieces per «عرض…كرتون»): replaced by WS_GIFTS, counted from Salla's orders
+// Ron Ron gifts given free in the stores, counted from Salla's order files (offer cartons «12 + 2» and sachets at price 0),
+// valued at the wholesale list price (4.00 a sachet): the wholesale center carries them, the store is not charged
+const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 748, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً' }, cpstore: { qty: 112, value: 448, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا' } } };   // only: the offer's own products (named «عرض …»)
 const WS_OLD = {
   'كانيفا رطب 70 جم': { piece: 3.50 }, 'كانيفا رطب كرتون 12×70 جم': { carton: 42.00 },
   'كانيفا جاف 300 جم': { piece: 13.00 }, 'كانيفا جاف 1 كجم': { piece: 33.50 }, 'كانيفا جاف 2 كجم': { piece: 65.00 }, 'كانيفا جاف 8 كجم': { piece: 146.95 },
@@ -1293,6 +1296,11 @@ function compute() {
       x.revMain -= sales; x.revBrand += sales;            // brand sales shown on their own line
       x.cogsMain -= Math.min(imp, x.cogsMain); x.cogsWs += wh;   // import cost leaves the store, wholesale price comes in
       W.revBrand += wh; W.cogsMain += imp;                // wholesale sells to the store at the list price
+    }
+    for (const [cid, g] of Object.entries(WS_GIFTS[curMo] || {})) {
+      const x = c[cid], W = c.wholesale; if (!x || !g.value) continue;
+      const v = Math.min(g.value, x.cogsWs); x.cogsWs -= v; W.revBrand -= v;
+      ws.promo[cid] = (ws.promo[cid] || 0) + v; ws.promoQty[cid] = (ws.promoQty[cid] || 0) + g.qty;
     }
   }
   const finalize = x => {
@@ -2330,7 +2338,7 @@ function renderWholesale() {
   }).join('')}<tr class="sum"><td>الإجمالي</td><td></td><td class="n">${fmt(tq.qty)}</td><td class="n">${money(tq.imp)}</td><td class="n">${money(tq.wh)}</td><td class="n">${signed(tq.wh - tq.imp)}</td></tr></tbody></table>`;
   const OS = ws.oldStock, sn = $('#wsStockNote');
   const PR = Object.entries(ws.promo || {}).filter(([, v]) => v > 0), prTot = PR.reduce((t, [, v]) => t + v, 0);
-  const prNote = PR.length ? `<div>عروض البراندات على الجملة (${esc(WS_PROMOS.map(q => q.label).join('، '))}): <span class="num">${fmt(PR.reduce((t, [k]) => t + (ws.promoQty[k] || 0), 0))}</span> هدية بقيمة <span class="num">${money(prTot)}</span> بسعر الجملة، خُصمت مما تدفعه المتاجر · ${PR.map(([k, v]) => `${esc(CMAP[k]?.name || k)} <span class="num">${money(v)}</span>`).join('، ')}</div>` : '';
+  const prNote = PR.length ? `<div>عروض البراندات على الجملة (${esc([...WS_PROMOS.map(q => q.label), ...(WS_GIFTS[curMonthKey()] ? ['هدايا رون رون'] : [])].join('، '))}): <span class="num">${fmt(PR.reduce((t, [k]) => t + (ws.promoQty[k] || 0), 0))}</span> هدية بقيمة <span class="num">${money(prTot)}</span> بسعر الجملة، خُصمت مما تدفعه المتاجر · ${PR.map(([k, v]) => `${esc(CMAP[k]?.name || k)} <span class="num">${money(v)}</span>`).join('، ')}</div>` : '';
   sn.hidden = !OS && !prNote;
   if (!OS) sn.innerHTML = prNote;
   if (OS) sn.innerHTML = prNote + (OS.keys
