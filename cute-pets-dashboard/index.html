@@ -501,8 +501,8 @@ const WS_PRICES_FROM = '2026-09';
 // sales at no price; their wholesale value is taken off what the store pays wholesale, so the wholesale center carries the offer.
 const WS_PROMOS = [];   // name-based rule (free pieces per «عرض…كرتون»): replaced by WS_GIFTS, counted from Salla's orders
 // Ron Ron gifts given free in the stores, counted from Salla's order files (offer cartons «12 + 2» and sachets at price 0),
-// valued at the wholesale list price (4.00 a sachet): the wholesale center carries them, the store is not charged
-const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 748, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً' }, cpstore: { qty: 112, value: 448, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا' } } };   // only: the offer's own products (named «عرض …»)
+// valued at the wholesale list price on the order's date (4.00 a sachet, 3.04 from 26 Nov 2026): the wholesale center carries them, the store is not charged
+const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 104 * 4 + 83 * 3.5 / 1.15, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً · 104 ظرف قبل 26 نوفمبر بـ 4.00 و83 من 26 نوفمبر بالسعر الجديد 3.04' }, cpstore: { qty: 112, value: 52 * 4 + 60 * 3.5 / 1.15, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا · 52 ظرف قبل 26 نوفمبر بـ 4.00 و60 من 26 نوفمبر بالسعر الجديد 3.04' } } };
 const WS_OLD = {
   'كانيفا رطب 70 جم': { piece: 3.50 }, 'كانيفا رطب كرتون 12×70 جم': { carton: 42.00 },
   'كانيفا جاف 300 جم': { piece: 13.00 }, 'كانيفا جاف 1 كجم': { piece: 33.50 }, 'كانيفا جاف 2 كجم': { piece: 65.00 }, 'كانيفا جاف 8 كجم': { piece: 146.95 },
