@@ -512,9 +512,26 @@ const curMonthKey = () => $('#month')?.value || '';
 const wsOldPeriod = () => ($('#month')?.value || '9999') < WS_PRICES_FROM;
 // In the month the new prices start, the new stock arrived only at its end: a product that was already
 // in stock (it sold the month before) keeps the old price; a new product, or one that was out of stock, takes the new price.
+// Wholesale price changes inside the period (prices before VAT; the owner's Sherman, Candy and Ron Ron prices are VAT-inclusive).
+// Edara's monthly sales report has no dates, so in the month a change starts the price is blended by days
+// (e.g. from 26 Nov: 25 days at the old price, 5 at the new); the months after take the new price.
+const WS_CHANGES = [{ from: '2026-11-26', prices: {
+  'شيرمان رطب 70 جم': { piece: 2.6 / 1.15, carton: 48 * 2.6 / 1.15 }, 'شيرمان رطب 85 جم': { piece: 2.6 / 1.15, carton: 48 * 2.6 / 1.15 },
+  'كاندي رطب': { piece: 3.4 / 1.15, carton: 48 * 3.4 / 1.15 },
+  'رون رون رطب 75 جم': { piece: 3.5 / 1.15, carton: 48 * 3.5 / 1.15 }, 'رون رون رطب كرتون 12×': { piece: 3.5 / 1.15, carton: 12 * 3.5 / 1.15 },
+  'كانيفا جاف 300 جم': { piece: 14.50, carton: 174.00 }, 'كانيفا فيوجن': { piece: 32.00, carton: 192.00 }, 'كانيفا جاف 1 كجم': { piece: 41.00, carton: 246.00 },
+} }];
 function wsPrice(sec, oldStock = false) {
   const o = oldStock || wsOldPeriod() ? WS_OLD[sec.name] || {} : {};
-  const v = sec.isCarton ? o.carton ?? sec.carton : o.piece ?? sec.piece;
+  let v = sec.isCarton ? o.carton ?? sec.carton : o.piece ?? sec.piece;
+  const mo = $('#month')?.value || '';
+  for (const ch of WS_CHANGES) {
+    const n = ch.prices[sec.name], nv = n && (sec.isCarton ? n.carton : n.piece);
+    if (nv == null || !mo || mo < ch.from.slice(0, 7)) continue;
+    if (mo > ch.from.slice(0, 7) || v == null) { v = nv; continue; }
+    const [y, m, d] = ch.from.split('-').map(Number), days = new Date(y, m, 0).getDate(), w = (days - d + 1) / days;
+    v = v * (1 - w) + nv * w;
+  }
   return v ?? null;   // no price for this period: priced by the brand ratio estimate
 }
 // tokens for matching an item name to a line: split digits from letters, unify weight units
