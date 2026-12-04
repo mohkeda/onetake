@@ -1218,7 +1218,7 @@ function compute() {
     if (r.code) { costByCode.set(norm(r.code), r.cost); if (r.brand) brandByCode.set(norm(r.code), r.brand); }
     if (r.name) { costByName.set(norm(r.name), r.cost); if (r.brand && !r.code) brandByCode.set('n:' + norm(r.name), r.brand); }
   }
-  const ws = { byBrand: {}, bySection: {}, matrix: {}, unmatched: {}, missingImport: new Set(), rev: 0, imp: 0, qty: 0, promo: {}, promoQty: {} };
+  const ws = { byBrand: {}, bySection: {}, matrix: {}, unmatched: {}, missingImport: new Set(), rev: 0, imp: 0, qty: 0, promo: {}, promoQty: {}, consume: {} };
   // products sold in the month before the new prices (from that month's sales report, or kept with the seed)
   const curMo = $('#month')?.value || '';
   if (curMo === WS_PRICES_FROM) {
@@ -1241,6 +1241,9 @@ function compute() {
       const bid = matchBrand(brandTxt) || matchBrand(r.name);
       // supplier gifts are booked at cost in Edara but cost the company nothing
       if (GIFT_ITEMS.test(norm(r.name))) { giftCost[center] = (giftCost[center] || 0) + (r.bookCost || 0); continue; }
+      // in-shop consumption (items issued at no price in the exhibit: feeding, fun area…): booked in the income statement as
+      // «استهلاك داخل المعرض», so a wholesale brand among them is not sold to the shop at the wholesale price (import cost only)
+      if (bid && center === 'exhibit' && curMo >= '2026-11' && Math.abs(r.sales) < 0.005 && r.qty > 0) { addCatCost(r.bookCost || 0); ws.consume[bid] = (ws.consume[bid] || 0) + (r.bookCost || 0); continue; }
       if (!bid) { addCatCost(r.bookCost || 0); continue; }
       const isWs = center === 'wholesale';
       let unit = costByCode.get(norm(r.code));
