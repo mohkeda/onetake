@@ -502,11 +502,11 @@ const WS_PRICES_FROM = '2026-09';
 const WS_PROMOS = [];   // name-based rule (free pieces per «عرض…كرتون»): replaced by WS_GIFTS, counted from Salla's orders
 // Ron Ron gifts given free in the stores, counted from Salla's order files (offer cartons «12 + 2» and sachets at price 0),
 // valued at the wholesale list price on the order's date (4.00 a sachet, 3.04 from 26 Nov 2026): the wholesale center carries them, the store is not charged
-// Edara's November 2026 average cost of the wholesale brands is wrong (about double, with no change in the real cost):
-// the import cost is October's cost per piece (the owner's decision, 18 Dec 2026)
-const WS_COST_FROM = { '2026-11': '2026-10' };
-// a cost per piece checked in Edara for the month, by line of the wholesale list (Sherman sachets in November: 1.20)
-const WS_COST_SET = { '2026-11': { 'شيرمان رطب 70 جم': 1.20, 'شيرمان رطب 85 جم': 1.20 } };
+// a month whose sales report has the wrong cost for the wholesale brands: { month: earlier month whose cost per piece is used }.
+// None now: November 2026's combined report («الكل») carried zero-value issues inside its cost; the per-store reports replace it
+const WS_COST_FROM = {};
+// a cost per piece checked in Edara, by month and line of the wholesale list
+const WS_COST_SET = {};
 const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 104 * 4 + 83 * 3.5 / 1.15, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً · 104 ظرف قبل 26 نوفمبر بـ 4.00 و83 من 26 نوفمبر بالسعر الجديد 3.04' }, cpstore: { qty: 112, value: 52 * 4 + 60 * 3.5 / 1.15, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا · 52 ظرف قبل 26 نوفمبر بـ 4.00 و60 من 26 نوفمبر بالسعر الجديد 3.04' } } };
 const WS_OLD = {
   'كانيفا رطب 70 جم': { piece: 3.50 }, 'كانيفا رطب كرتون 12×70 جم': { carton: 42.00 },
