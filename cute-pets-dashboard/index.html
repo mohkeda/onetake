@@ -1302,7 +1302,7 @@ function compute() {
       if (!bid) { addCatCost(r.bookCost || 0); continue; }
       if (wsUnit && r.bookCost != null && r.qty > 0) {
         const u = wsUnit.get(norm(r.name)), v = u ? r.qty * u[1] / u[0] : r.bookCost * (wsBrandK[bid] ?? 1);
-        ws.costFrom.book += r.bookCost; ws.costFrom.used += v; r = { ...r, bookCost: v, book0: r.bookCost };
+        ws.costFrom.book += r.bookCost; ws.costFrom.used += v; r = { ...r, bookCost: v };
       }
       const isWs = center === 'wholesale';
       let unit = costByCode.get(norm(r.code));
@@ -1326,8 +1326,8 @@ function compute() {
       const promo = !isWs && unit != null && r.qty > 0 && /كرتون/.test(norm(r.name)) && WS_PROMOS.find(q => q.brand === bid && curMo >= q.from && (!q.to || curMo <= q.to) && (!q.only || q.only.test(norm(r.name))));
       if (promo) { const free = unit / promo.pack * promo.free * r.qty; wh -= free; ws.promo[center] = (ws.promo[center] || 0) + free; ws.promoQty[center] = (ws.promoQty[center] || 0) + promo.free * r.qty; }
       ws.matrix[center] = ws.matrix[center] || {};
-      const M = ws.matrix[center][bid] = ws.matrix[center][bid] || { qty: 0, sales: 0, imp: 0, wh: 0, book: 0 };
-      M.qty += r.qty; M.sales += r.sales; M.imp += imp; M.wh += wh; M.book += r.book0 ?? imp;   // book: what Edara's cost of goods carries for it
+      const M = ws.matrix[center][bid] = ws.matrix[center][bid] || { qty: 0, sales: 0, imp: 0, wh: 0 };
+      M.qty += r.qty; M.sales += r.sales; M.imp += imp; M.wh += wh;
       addCatCost(isWs || mode !== 'transfer' ? imp : wh);   // a store carries wholesale brands at the wholesale price
       const rev = isWs ? r.sales : wh;   // what wholesale earns on this row
       const B = ws.byBrand[bid]; B.qty += r.qty; B.rev += rev; B.imp += imp;
@@ -1354,10 +1354,9 @@ function compute() {
     for (const ce of CENTERS) {
       if (ce.id === 'wholesale' || !ws.matrix[ce.id]) continue;
       const x = c[ce.id], W = c.wholesale;
-      const sales = sumM(ce.id, 'sales'), imp = sumM(ce.id, 'imp'), wh = sumM(ce.id, 'wh'), book = sumM(ce.id, 'book');
+      const sales = sumM(ce.id, 'sales'), imp = sumM(ce.id, 'imp'), wh = sumM(ce.id, 'wh');
       x.revMain -= sales; x.revBrand += sales;            // brand sales shown on their own line
-      // Edara's cost leaves the store (when it was wrong, the excess over the import cost leaves the company too)
-      x.cogsMain -= Math.min(book, x.cogsMain); x.cogsWs += wh;   // import cost leaves the store, wholesale price comes in
+      x.cogsMain -= Math.min(imp, x.cogsMain); x.cogsWs += wh;   // import cost leaves the store, wholesale price comes in
       W.revBrand += wh; W.cogsMain += imp;                // wholesale sells to the store at the list price
     }
     for (const [cid, g] of Object.entries(WS_GIFTS[curMo] || {})) {
@@ -1764,7 +1763,7 @@ function renderResults() {
   if (r.tax?.total) notes.push(`ضريبة الدخل ${fmt(r.tax.rate * 100)}% على وعاء ${money(r.tax.base)} (صافي الشركة + ${money(r.tax.addback)} راتب المدير العام) = ${money(r.tax.total)}: كل مركز يساهم في الوعاء بصافيه ربحاً أو خسارة (${fmt(r.tax.rate * 100)}% من صافيه، والخسارة وفر ضريبي)، وضريبة الـ ${money(r.tax.addback)} المضافة ${money(r.tax.total - r.tax.borne)} على مستوى الشركة (تظهر في الإجمالي فقط)`);
   if (r.archive) notes.push(r.salesCalc ? (Object.values(r.c).some(x => x.fromSales) ? 'المبيعات وتكلفة البضاعة لـ' + CENTERS.filter(ce => r.c[ce.id].fromSales).map(ce => ce.short).join(' و') + ' من تقرير المبيعات (الملف كان منسوخاً من الشهر السابق) · ' : '') + 'شهر مُقفل مستورد من ملف النتائج الشهري (الإكسيل) · تكلفة بضاعة الجملة في المراكز وإيراد الجملة محسوبان من تقرير المبيعات بأسعار الجملة القديمة · الجملة لم تكن تتحمل أي مصاريف قبل سبتمبر' : 'شهر مُقفل مستورد من ملف النتائج الشهري (الإكسيل) كما اعتُمد · الجملة غير مسجلة لهذا الشهر');
   if (r.xfer) notes.push('تكلفة بضاعة الجملة في المتاجر بسعر قائمة الجملة، وربحها يذهب لمركز الجملة');
-  if (r.ws?.costFrom) notes.push(`تكلفة استيراد براندات الجملة بتكلفة القطعة في ${monthLabel(r.ws.costFrom.month)} (${money(r.ws.costFrom.used)} بدل ${money(r.ws.costFrom.book)} المسجلة في إدارة بسعر الجملة)، والفرق ${money(r.ws.costFrom.book - r.ws.costFrom.used)} مستبعد من تكلفة البضاعة في المتاجر`);
+  if (r.ws?.costFrom) notes.push(`تكلفة استيراد براندات الجملة بتكلفة القطعة في ${monthLabel(r.ws.costFrom.month)} (${money(r.ws.costFrom.used)} بدل ${money(r.ws.costFrom.book)} المسجلة في إدارة)`);
   if (r.mainAllocated) notes.push(`مركز التكلفة المشترك (الرئيسي) موزع بالكامل: ${{ sales: 'بنسبة المبيعات', orders: 'بعدد الطلبات', equal: 'بالتساوي' }[store.settings.mainBasis]}، والمحروقات وصيانة السيارات والتغليف على المتاجر بالطلبات، والمصروفات الحكومية وتسوية المخزون متجاهلة، ومبيعات تطبيقات التوصيل وتكلفتها على حدة (غير معروضة حالياً)، و«عمولة مبيعات» في إدارة (تخص الشهر السابق) مستبعدة وتُحسب عمولات الشهر نفسه`);
   if (r.ws.missingImport.size) notes.push(`لا يوجد عمود تكلفة الاستيراد في تقرير مبيعات ${[...r.ws.missingImport].map(id => CMAP[id].short).join('، ')}`);
   $('#plNote').textContent = notes.join(' · ');
