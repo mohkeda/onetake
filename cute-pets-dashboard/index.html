@@ -502,6 +502,9 @@ const WS_PRICES_FROM = '2026-09';
 const WS_PROMOS = [];   // name-based rule (free pieces per «عرض…كرتون»): replaced by WS_GIFTS, counted from Salla's orders
 // Ron Ron gifts given free in the stores, counted from Salla's order files (offer cartons «12 + 2» and sachets at price 0),
 // valued at the wholesale list price on the order's date (4.00 a sachet, 3.04 from 26 Nov 2026): the wholesale center carries them, the store is not charged
+// Edara's November 2026 average cost of the wholesale brands is wrong (about double, with no change in the real cost):
+// the import cost is October's cost per piece (the owner's decision, 18 Dec 2026)
+const WS_COST_FROM = { '2026-11': '2026-10' };
 const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 104 * 4 + 83 * 3.5 / 1.15, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً · 104 ظرف قبل 26 نوفمبر بـ 4.00 و83 من 26 نوفمبر بالسعر الجديد 3.04' }, cpstore: { qty: 112, value: 52 * 4 + 60 * 3.5 / 1.15, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا · 52 ظرف قبل 26 نوفمبر بـ 4.00 و60 من 26 نوفمبر بالسعر الجديد 3.04' } } };
 const WS_OLD = {
   'كانيفا رطب 70 جم': { piece: 3.50 }, 'كانيفا رطب كرتون 12×70 جم': { carton: 42.00 },
@@ -1262,10 +1265,28 @@ function compute() {
     const keys = S.oldStock || (prevSales.length ? prevSales.flatMap(f => f.rows.filter(r => !r.service && r.qty > 0).flatMap(r => [r.code && norm(r.code), 'n:' + norm(r.name)].filter(Boolean))) : null);
     ws.oldStock = { prevMo, keys: keys ? new Set(keys) : null, qty: 0, saved: 0 };
   }
+  // a month whose Edara cost of the wholesale brands is wrong: their import cost is taken per item from an earlier month's
+  // sales report (cost per piece); an item not sold then takes its brand's average change
+  let wsUnit = null, wsBrandK = {};
+  if (WS_COST_FROM[curMo]) {
+    const m = new Map();
+    for (const f of store.months[WS_COST_FROM[curMo]]?.data?.sales || []) for (const r of f.rows) if (!r.service && r.qty > 0 && r.bookCost > 0) {
+      const k = norm(r.name), v = m.get(k) || [0, 0]; v[0] += r.qty; v[1] += r.bookCost; m.set(k, v);
+    }
+    if (m.size) {
+      wsUnit = m; const acc = {};
+      for (const f of S.sales) for (const r of f.rows) {
+        const b = !r.service && r.qty > 0 && r.bookCost > 0 && (matchBrand(r.brand) || matchBrand(r.name)), u = b && m.get(norm(r.name)); if (!u) continue;
+        const A = acc[b] = acc[b] || [0, 0]; A[0] += r.qty * u[1] / u[0]; A[1] += r.bookCost;
+      }
+      for (const [b, A] of Object.entries(acc)) wsBrandK[b] = A[0] / A[1];
+      ws.costFrom = { month: WS_COST_FROM[curMo], book: 0, used: 0 };
+    }
+  }
   const cats = {}, catCost = {}, svcs = {}, ratioAcc = {}, pending = [], giftCost = {};
   for (const b of BRANDS) ws.byBrand[b.id] = { qty: 0, rev: 0, imp: 0 };
   for (const f of S.sales) {
-    for (const r of f.rows) {
+    for (let r of f.rows) {
       const center = matchCenter(r.store) || f.center;
       if (r.service) { svcs[center] = svcs[center] || {}; svcs[center][r.name] = (svcs[center][r.name] || 0) + r.sales; continue; }
       const catKey = r.category || r.brand.trim();
@@ -1279,6 +1300,10 @@ function compute() {
       // «استهلاك داخل المعرض», so a wholesale brand among them is not sold to the shop at the wholesale price (import cost only)
       if (bid && center === 'exhibit' && curMo >= '2026-11' && Math.abs(r.sales) < 0.005 && r.qty > 0) { addCatCost(r.bookCost || 0); ws.consume[bid] = (ws.consume[bid] || 0) + (r.bookCost || 0); continue; }
       if (!bid) { addCatCost(r.bookCost || 0); continue; }
+      if (wsUnit && r.bookCost != null && r.qty > 0) {
+        const u = wsUnit.get(norm(r.name)), v = u ? r.qty * u[1] / u[0] : r.bookCost * (wsBrandK[bid] ?? 1);
+        ws.costFrom.book += r.bookCost; ws.costFrom.used += v; r = { ...r, bookCost: v };
+      }
       const isWs = center === 'wholesale';
       let unit = costByCode.get(norm(r.code));
       if (unit == null) unit = costByName.get(norm(r.name));
@@ -1738,6 +1763,7 @@ function renderResults() {
   if (r.tax?.total) notes.push(`ضريبة الدخل ${fmt(r.tax.rate * 100)}% على وعاء ${money(r.tax.base)} (صافي الشركة + ${money(r.tax.addback)} راتب المدير العام) = ${money(r.tax.total)}: كل مركز يساهم في الوعاء بصافيه ربحاً أو خسارة (${fmt(r.tax.rate * 100)}% من صافيه، والخسارة وفر ضريبي)، وضريبة الـ ${money(r.tax.addback)} المضافة ${money(r.tax.total - r.tax.borne)} على مستوى الشركة (تظهر في الإجمالي فقط)`);
   if (r.archive) notes.push(r.salesCalc ? (Object.values(r.c).some(x => x.fromSales) ? 'المبيعات وتكلفة البضاعة لـ' + CENTERS.filter(ce => r.c[ce.id].fromSales).map(ce => ce.short).join(' و') + ' من تقرير المبيعات (الملف كان منسوخاً من الشهر السابق) · ' : '') + 'شهر مُقفل مستورد من ملف النتائج الشهري (الإكسيل) · تكلفة بضاعة الجملة في المراكز وإيراد الجملة محسوبان من تقرير المبيعات بأسعار الجملة القديمة · الجملة لم تكن تتحمل أي مصاريف قبل سبتمبر' : 'شهر مُقفل مستورد من ملف النتائج الشهري (الإكسيل) كما اعتُمد · الجملة غير مسجلة لهذا الشهر');
   if (r.xfer) notes.push('تكلفة بضاعة الجملة في المتاجر بسعر قائمة الجملة، وربحها يذهب لمركز الجملة');
+  if (r.ws?.costFrom) notes.push(`تكلفة استيراد براندات الجملة بتكلفة القطعة في ${monthLabel(r.ws.costFrom.month)} (${money(r.ws.costFrom.used)} بدل ${money(r.ws.costFrom.book)} المسجلة في إدارة)`);
   if (r.mainAllocated) notes.push(`مركز التكلفة المشترك (الرئيسي) موزع بالكامل: ${{ sales: 'بنسبة المبيعات', orders: 'بعدد الطلبات', equal: 'بالتساوي' }[store.settings.mainBasis]}، والمحروقات وصيانة السيارات والتغليف على المتاجر بالطلبات، والمصروفات الحكومية وتسوية المخزون متجاهلة، ومبيعات تطبيقات التوصيل وتكلفتها على حدة (غير معروضة حالياً)، و«عمولة مبيعات» في إدارة (تخص الشهر السابق) مستبعدة وتُحسب عمولات الشهر نفسه`);
   if (r.ws.missingImport.size) notes.push(`لا يوجد عمود تكلفة الاستيراد في تقرير مبيعات ${[...r.ws.missingImport].map(id => CMAP[id].short).join('، ')}`);
   $('#plNote').textContent = notes.join(' · ');
