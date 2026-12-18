@@ -505,6 +505,8 @@ const WS_PROMOS = [];   // name-based rule (free pieces per «عرض…كرتو�
 // Edara's November 2026 average cost of the wholesale brands is wrong (about double, with no change in the real cost):
 // the import cost is October's cost per piece (the owner's decision, 18 Dec 2026)
 const WS_COST_FROM = { '2026-11': '2026-10' };
+// a cost per piece checked in Edara for the month, by line of the wholesale list (Sherman sachets in November: 1.20)
+const WS_COST_SET = { '2026-11': { 'شيرمان رطب 70 جم': 1.20, 'شيرمان رطب 85 جم': 1.20 } };
 const WS_GIFTS = { '2026-11': { hamtaro: { qty: 187, value: 104 * 4 + 83 * 3.5 / 1.15, note: '56 كرتون عرض × 2 ظرف + 75 ظرف هدية مجاناً · 104 ظرف قبل 26 نوفمبر بـ 4.00 و83 من 26 نوفمبر بالسعر الجديد 3.04' }, cpstore: { qty: 112, value: 52 * 4 + 60 * 3.5 / 1.15, note: '51 هدية «2 ظرف» + 3 كراتين «+2 هدية» + 4 ظروف مع كانيفا · 52 ظرف قبل 26 نوفمبر بـ 4.00 و60 من 26 نوفمبر بالسعر الجديد 3.04' } } };
 const WS_OLD = {
   'كانيفا رطب 70 جم': { piece: 3.50 }, 'كانيفا رطب كرتون 12×70 جم': { carton: 42.00 },
@@ -1308,6 +1310,10 @@ function compute() {
       let unit = costByCode.get(norm(r.code));
       if (unit == null) unit = costByName.get(norm(r.name));
       const sec = unit == null ? matchSection(`${r.name} ${r.category || ''}`) : null;
+      const setCost = sec && WS_COST_SET[curMo]?.[sec.name];
+      if (setCost && r.qty > 0 && r.bookCost != null) {
+        const v = setCost * r.qty; if (ws.costFrom) ws.costFrom.used += v - r.bookCost; r = { ...r, bookCost: v };
+      }
       if (sec) {
         const OS = ws.oldStock, old = !!(OS?.keys && WS_OLD[sec.name] && (OS.keys.has(norm(r.code)) || OS.keys.has('n:' + norm(r.name))));
         unit = wsPrice(sec, old);
