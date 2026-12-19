@@ -22,7 +22,8 @@ def d(sep, oct_, cost=False):
 H = '<tr class="h"><td class="b">% الفرق</td><td class="b">الفرق</td><td class="b">% من الإيرادات</td><td class="b">شهر 10</td><td class="b">% من الإيرادات</td><td class="b">شهر 9</td><td class="b">البيان</td></tr>'
 def line(l, a, b, base_a, base_b, cost=False, cls=''):
     return f'<tr class="{cls}">' + d(a, b, cost) + f'<td class="n">{pct(b, base_b)}</td><td class="n">{f(b)}</td><td class="n">{pct(a, base_a)}</td><td class="n">{f(a)}</td><td>{l}</td></tr>'
-rows = f'<tr class="t"><td colspan="7" class="b c" style="direction:rtl">مقارنة النتائج الشهريه للمحل (معرض كيوت بيتس) — ' + S['MONTHS'][-1] + ' و' + O['MONTHS'][-1] + ' / 2026</td></tr>' + H
+CNAME = re.search(r'لـ(.*?) عن', O['TITLE']).group(1) if re.search(r'لـ(.*?) عن', O['TITLE']) else ''
+rows = f'<tr class="t"><td colspan="7" class="b c" style="direction:rtl">مقارنة النتائج الشهريه لـ{CNAME} — ' + S['MONTHS'][-1] + ' و' + O['MONTHS'][-1] + ' / 2026</td></tr>' + H
 rows += '<tr class="s"><td colspan="6"></td><td class="b">أولا الإيرادات</td></tr>'
 for l, a, b in REV: rows += line(l, a, b, rS, rO)
 rows += line('إجمالي الإيرادات', rS, rO, rS, rO, cls='s b')
@@ -37,8 +38,8 @@ rows += line('ضريبة الدخل', S['TAX'], O['TAX'], rS, rO, True)
 rows += line('صافي الربح بعد الضريبة', nS - S['TAX'], nO - O['TAX'], rS, rO, cls='g b')
 page1 = f'<table class="x is">{rows}</table>'
 # bridge: where the profit difference comes from
-gS = rS - (dict((k, a) for k, a, b in OPX)['تكلفة البضاعه المباعه'] + dict((k, a) for k, a, b in OPX)['تكلفه بضاعه الجملة'])
-gO = rO - (dict((k, b) for k, a, b in OPX)['تكلفة البضاعه المباعه'] + dict((k, b) for k, a, b in OPX)['تكلفه بضاعه الجملة'])
+gS = rS - (dict((k, a) for k, a, b in OPX).get('تكلفة البضاعه المباعه', 0) + dict((k, a) for k, a, b in OPX).get('تكلفه بضاعه الجملة', 0))
+gO = rO - (dict((k, b) for k, a, b in OPX).get('تكلفة البضاعه المباعه', 0) + dict((k, b) for k, a, b in OPX).get('تكلفه بضاعه الجملة', 0))
 items = [(l, (b - a) if l in [x[0] for x in REV] else -(b - a)) for l, a, b in REV + ADM + OPX]
 items = [(l, v) for l, v in items if abs(v) >= 0.5]
 items.sort(key=lambda t: -abs(t[1]))
@@ -74,7 +75,7 @@ td.n{direction:ltr}td.b,tr.b td{font-weight:700}td.c{text-align:center!important
 tr.h td{background:#f2f2f2;font-weight:700;text-align:center}tr.s td{background:#f2f2f2}tr.g td{background:#d9ead3}tr.t td{font-size:12px}
 tr.lg td{background:#ebf1de}tr.gr td{background:#92d050}tr.or td{background:#fac090}tr.rd td{background:#ff0000;color:#fff}tr.pu td{background:#7f5fa0;color:#fff}
 tr.gr td.up,tr.lg td.up,tr.or td.up,tr.rd td.up,tr.pu td.up{background:#c6efce;color:#006100}tr.gr td.dn,tr.lg td.dn,tr.or td.dn,tr.rd td.dn,tr.pu td.dn{background:#ffc7ce;color:#9c0006}'''
-html = f'<!DOCTYPE html><html lang="ar"><head><meta charset="utf-8"><style>{css}</style></head><body><div class="pg">{page1}</div><div class="pg">{page2}</div><div class="pg">{page3}</div></body></html>'
+html = f'<!DOCTYPE html><html lang="ar"><head><meta charset="utf-8"><style>{css}</style></head><body><div class="pg">{page1}</div><div class="pg">{page2}</div>{f'<div class="pg">{page3}</div>' if names else ''}</body></html>'
 html = html.replace('شهر 10', '\x01').replace('شهر 9', S['MONTHS'][-1]).replace('\x01', O['MONTHS'][-1])
 open(sys.argv[3], 'w', encoding='utf-8').write(html)
 print('rev', rS, rO, 'net', round(nS, 2), round(nO, 2), 'diff', round(nO - nS, 2), 'bridge', round(sum(v for _, v in items), 2))
