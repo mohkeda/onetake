@@ -61,7 +61,7 @@ COL = ['#4f81bd', '#c0504d', '#9bbb59', '#8064a2', '#4bacc6']
 Wd, Hd, L, B = 1000, 430, 70, 120; nc = max(1, len(CATS)); gw = (Wd - L - 20) / nc; bw = gw * 0.8 / J
 top = max([v for _, vs in CATS for v in vs] + [1]); st = 10 ** math.floor(math.log10(top / 8)) if top > 8 else 1
 st = next(m * st for m in (1, 2, 2.5, 5, 10) if m * st * 8 >= top); mx = st * 8
-svg = f'<svg viewBox="0 0 {Wd} {Hd}" width="100%" style="background:#3a3a3a"><text x="{Wd/2}" y="22" fill="#fff" font-size="15" text-anchor="middle" font-weight="700">مبيعات التصنيفات شهر بشهر</text>'
+svg = f'<svg viewBox="0 0 {Wd} {Hd}" width="100%" style="background:#3a3a3a"><text x="{Wd/2}" y="22" fill="#fff" font-size="15" text-anchor="middle" font-weight="700">' + last.get('CATS_TITLE', 'مبيعات التصنيفات') + ' شهر بشهر</text>'
 for k in range(9):
     y = Hd - B - (Hd - B - 40) * k * st / mx
     svg += f'<line x1="{L}" x2="{Wd-20}" y1="{y:.1f}" y2="{y:.1f}" stroke="#666" stroke-width="0.6"/><text x="{L-6}" y="{y+4:.1f}" fill="#ddd" font-size="10" text-anchor="end">{k*st:,.0f}</text>'
@@ -73,10 +73,11 @@ for i, (nm, vs) in enumerate(CATS):
 for j, m in enumerate(MONTHS):
     svg += f'<rect x="{Wd/2 + 150 - j*75}" y="{Hd-18}" width="10" height="10" fill="{COL[j]}"/><text x="{Wd/2 + 145 - j*75}" y="{Hd-9}" fill="#fff" font-size="11" text-anchor="end">{m}</text>'
 svg += '</svg>'
-page3 = f'<h3>مبيعات التصنيفات — آخر ثلاثة أشهر</h3><div>{svg}</div><table class="x cat" style="margin-top:10px">{crow}</table>'   # chart first, the short table under it
+CT = last.get('CATS_TITLE', 'مبيعات التصنيفات'); note = last.get('CATS_NOTE') or ''
+page3 = f'<h3>{CT} — آخر ثلاثة أشهر</h3><div>{svg}</div><table class="x cat" style="margin-top:10px">{crow}</table>' + (f'<p style="text-align:center;color:#555;font-size:10px">{note}</p>' if note else '')   # chart first, the short table under it
 oc = sorted(((nm, vs[-1]) for nm, vs in CATS if vs[-1] > 0), key=lambda t: -t[1]); ot = sum(v for _, v in oc) or 1
 PC = ['#9bbb59','#8064a2','#4bacc6','#f79646','#4f81bd','#c0504d','#2c4d75','#772c2a','#5f7530','#4d3b62','#276a7c','#b65708','#729aca','#cd7371','#afc97a','#a491c0','#6fbdd3','#f9ab6b','#3b6596','#9e4a48']
-cx, cy, R = 400, 330, 230; a0 = -math.pi / 2; pie = f'<svg viewBox="0 0 800 700" width="100%"><text x="400" y="40" text-anchor="middle" font-size="20" font-weight="700">حصص التصنيفات — {MONTHS[-1]}</text>'
+cx, cy, R = 400, 330, 230; a0 = -math.pi / 2; pie = f'<svg viewBox="0 0 800 700" width="100%"><text x="400" y="40" text-anchor="middle" font-size="20" font-weight="700">حصص {"البراندات" if last.get("CATS_TITLE") else "التصنيفات"} — {MONTHS[-1]}</text>'
 for k, (nm, v) in enumerate(oc):
     a1 = a0 + 2 * math.pi * v / ot; big = 1 if a1 - a0 > math.pi else 0
     pie += f'<path d="M{cx},{cy} L{cx + R*math.cos(a0):.1f},{cy + R*math.sin(a0):.1f} A{R},{R} 0 {big} 1 {cx + R*math.cos(a1):.1f},{cy + R*math.sin(a1):.1f} Z" fill="{PC[k % len(PC)]}" stroke="#fff" stroke-width="1"/>'
