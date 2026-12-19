@@ -1080,7 +1080,7 @@ function compute() {
   const c = {};
   for (const ce of CENTERS) c[ce.id] = { salesRev: 0, otherRev: 0, delIn: 0, delOut: 0, delInIS: 0, delOutIS: 0, cogsIS: 0, admin: 0, expenses: 0,
     fuelOwn: 0, packOwn: 0, vehOwn: 0, cod: 0, fuelAlloc: 0, packAlloc: 0, vehAlloc: 0, ordIn: 0, ordOut: 0, ordPick: 0, lines: [],
-    kept: { rev: 0, admin: 0, op: 0 }, mainRev: 0, mainAdmin: 0, mainOp: 0, mainShare: 0 };
+    kept: { rev: 0, admin: 0, op: 0 }, earned: 0, mainRev: 0, mainAdmin: 0, mainOp: 0, mainShare: 0 };
   // Lines of the shared center that are NOT distributed to the stores (e.g. government fees).
   const keepWords = String(set.mainKeep || '').split(/[,،]/).map(norm).filter(Boolean);
   // Delivery-app sales booked on the shared center stay on it with their cost and commission: not distributed, not shown for now
@@ -1106,6 +1106,8 @@ function compute() {
     const a = r.amount * flip, x = c[mainDirect(r)];
     if (!x || cat === 'ignore' || cat === 'wscost') continue;
     if (r.center === 'main' && norm(r.account).includes('حكومي')) continue;   // government fees on the shared center are not a real profit or loss
+    // the discount earned from suppliers on the shared center is not given to the stores: it is shown once, in the company's totals
+    if (r.center === 'main' && curMonthKey() >= EARNED_FROM && EARNED_RE.test(norm(r.account))) { x.earned += a; continue; }
     if (tayarInvoices() && /طيار/.test(norm(r.account))) { fixedReplaced.push({ account: r.account, center: r.center, amount: a, by: 'فاتورة طيار' }); continue; }
     // «عمولة مبيعات» in Edara is the commission paid for the month before: not this month's expense
     // (the month's own commissions are computed below, see COMMISSIONS)
@@ -1454,12 +1456,15 @@ function compute() {
   applyTax(R);
   return R;
 }
+// the supplier discount earned on the shared center (only in the company's totals), from EARNED_FROM on
+const EARNED_RE = /خصم مكتسب/, EARNED_FROM = '2026-11';
+const earnedOf = R => CENTERS.filter(ce => ce.shared).reduce((a, ce) => a + (R.c[ce.id].earned || 0), 0);
 // Income tax: the company owes 20% of its profit plus the general manager's salary (not deductible).
 // Each sales center bears only 20% of its own profit (none on a loss); the rest of the company's tax
 // (on the manager's salary, and the effect of the losing centers) stays on the shared center.
 function applyTax(R) {
   const rate = (+store.settings.taxRate || 0) / 100, addback = +store.settings.taxAddback || 0;
-  const companyNet = CENTERS.filter(ce => !ce.shared).reduce((a, ce) => a + R.c[ce.id].net, 0);   // the shared center's kept delivery-app result is left aside for now
+  const companyNet = CENTERS.filter(ce => !ce.shared).reduce((a, ce) => a + R.c[ce.id].net, 0) + earnedOf(R);   // the shared center's kept delivery-app result is left aside for now
   const total = rate * Math.max(0, companyNet + addback);
   let borne = 0;
   // every center adds to the tax base with its net, profit or loss: a loss carries a negative tax (it lowers the company's tax)
@@ -1539,7 +1544,7 @@ function applyArchive(R, A) {
 function summary(r) {
   const out = {};
   for (const ce of CENTERS) { const x = r.c[ce.id]; const bp = beParts(x);
-    out[ce.id] = { variable: bp.variable, fixed: bp.fixed, ads: bp.ads, beNet: bp.net, revenue: x.revenue, gross: x.gross, net: x.net, tax: x.tax || 0, netAfter: x.netAfter ?? x.net, delivery: x.delivery, admin: x.adminT, opex: x.opex, exp: x.totalExp, cats: r.cats[ce.id] || {} }; }
+    out[ce.id] = { variable: bp.variable, fixed: bp.fixed, ads: bp.ads, beNet: bp.net, revenue: x.revenue, gross: x.gross, net: x.net, tax: x.tax || 0, netAfter: x.netAfter ?? x.net, earned: x.earned || 0, delivery: x.delivery, admin: x.adminT, opex: x.opex, exp: x.totalExp, cats: r.cats[ce.id] || {} }; }
   // brand sales of every center, kept with the wholesale month for the year comparison
   const r2 = n => Math.round(n * 100) / 100;
   out.wholesale.brands = Object.fromEntries(Object.entries(r.ws?.matrix || {}).map(([cid, o]) => [cid, Object.fromEntries(Object.entries(o).map(([b, v]) => [b, { s: r2(v.sales || 0), w: r2(cid === 'wholesale' ? v.sales || 0 : v.wh || 0), q: v.qty || 0 }]))]));
@@ -1693,7 +1698,9 @@ function renderResults() {
   // with every center selected, the totals are the company's: they include what stays on the shared center (the company-level tax difference)
   const shared = sel.length === SHOWN.length ? CENTERS.filter(ce => ce.shared) : [];
   // only the company-level tax difference is carried from the shared center; its kept delivery-app result is not shown
-  const sharedOnly = k => shared.reduce((s, ce) => s + (k === 'tax' ? r.c[ce.id].tax || 0 : k === 'netAfter' ? -(r.c[ce.id].tax || 0) : 0), 0);
+  // and the supplier discount earned, which is added to the company's net only
+  const sharedOnly = k => shared.reduce((s, ce) => { const x = r.c[ce.id], e = x.earned || 0;
+    return s + (k === 'tax' ? x.tax || 0 : k === 'netAfter' ? e - (x.tax || 0) : k === 'net' || k === 'earned' ? e : 0); }, 0);
   const sum = k => sel.reduce((s, ce) => s + (r.c[ce.id][k] || 0), 0) + sharedOnly(k);
   const rev = sum('revenue'), net = sum('net'), del = sum('delivery');
   // previous saved month for deltas
@@ -1748,6 +1755,7 @@ function renderResults() {
     ['المصاريف التشغيلية', 'opex', 'sub', -1],
     ['إجمالي المصروفات', 'totalExp', 'sub', -1],
     ...(SHOWN.some(ce => r.c[ce.id].mgrComm) ? [['صافي الربح قبل عمولة المديرين', 'netBeforeMgr', 'sub'], ['عمولة مديري المتاجر', 'mgrComm', 'indent', -1]] : []),
+    ...(shared.length && sharedOnly('earned') ? [['خصم مكتسب (على مستوى الشركة، غير موزع على المراكز)', 'earned', 'indent']] : []),
     ['صافي الربح / الخسارة', 'net', 'sum'],
     ['ضريبة الدخل', 'tax', 'indent', -1],
     ['صافي الربح بعد الضريبة', 'netAfter', 'sum'],
