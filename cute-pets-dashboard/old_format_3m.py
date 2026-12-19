@@ -54,9 +54,9 @@ page2 = f'<h3>الملخص</h3><table class="x sum">{sm}</table>'
 # categories: the last file's CATS already hold the same three months
 CATS = last['CATS']; MONTHS = last['MONTHS']; J = len(MONTHS)
 ct = [sum(c[1][i] for c in CATS) for i in range(J)]
-crow = '<tr class="h">' + ''.join(f'<td class="b">الفرق عن {MONTHS[j]}</td>' for j in range(J - 2, -1, -1)) + ''.join(f'<td class="b">{MONTHS[i]}</td>' for i in range(J - 1, -1, -1)) + '<td class="b">التصنيف</td></tr>'
+crow = '<tr class="h">' + (f'<td class="b">الفرق عن {MONTHS[-2]}</td>' if J > 1 else '') + ''.join(f'<td class="b">{MONTHS[i]}</td>' for i in range(J - 1, -1, -1)) + '<td class="b">التصنيف</td></tr>'
 for nm, vs in CATS + [['الإجمالي', ct]]:
-    crow += f'<tr class="{"s b" if nm == "الإجمالي" else ""}">' + ''.join(d(vs[j], vs[-1]) for j in range(J - 2, -1, -1)) + ''.join(f'<td class="n">{f(vs[i])}</td>' for i in range(J - 1, -1, -1)) + f'<td>{nm}</td></tr>'
+    crow += f'<tr class="{"s b" if nm == "الإجمالي" else ""}">' + (d(vs[-2], vs[-1]) if J > 1 else '') + ''.join(f'<td class="n">{f(vs[i])}</td>' for i in range(J - 1, -1, -1)) + f'<td>{nm}</td></tr>'
 COL = ['#4f81bd', '#c0504d', '#9bbb59', '#8064a2', '#4bacc6']
 Wd, Hd, L, B = 1000, 430, 70, 120; nc = max(1, len(CATS)); gw = (Wd - L - 20) / nc; bw = gw * 0.8 / J
 top = max([v for _, vs in CATS for v in vs] + [1]); st = 10 ** math.floor(math.log10(top / 8)) if top > 8 else 1
@@ -73,7 +73,7 @@ for i, (nm, vs) in enumerate(CATS):
 for j, m in enumerate(MONTHS):
     svg += f'<rect x="{Wd/2 + 150 - j*75}" y="{Hd-18}" width="10" height="10" fill="{COL[j]}"/><text x="{Wd/2 + 145 - j*75}" y="{Hd-9}" fill="#fff" font-size="11" text-anchor="end">{m}</text>'
 svg += '</svg>'
-page3 = f'<h3>مبيعات التصنيفات — آخر ثلاثة أشهر</h3><table class="x cat">{crow}</table><div style="margin-top:14px">{svg}</div>'
+page3 = f'<h3>مبيعات التصنيفات — آخر ثلاثة أشهر</h3><div>{svg}</div><table class="x cat" style="margin-top:10px">{crow}</table>'   # chart first, the short table under it
 oc = sorted(((nm, vs[-1]) for nm, vs in CATS if vs[-1] > 0), key=lambda t: -t[1]); ot = sum(v for _, v in oc) or 1
 PC = ['#9bbb59','#8064a2','#4bacc6','#f79646','#4f81bd','#c0504d','#2c4d75','#772c2a','#5f7530','#4d3b62','#276a7c','#b65708','#729aca','#cd7371','#afc97a','#a491c0','#6fbdd3','#f9ab6b','#3b6596','#9e4a48']
 cx, cy, R = 400, 330, 230; a0 = -math.pi / 2; pie = f'<svg viewBox="0 0 800 700" width="100%"><text x="400" y="40" text-anchor="middle" font-size="20" font-weight="700">حصص التصنيفات — {MONTHS[-1]}</text>'
@@ -91,7 +91,7 @@ page4 = f'<div class="pie">{pie}<p style="font-size:11px;color:#555;text-align:c
 css = '''@page{size:A4;margin:9mm}body{font-family:Calibri,"Noto Naskh Arabic","DejaVu Sans",Arial,sans-serif;font-size:9.5px;color:#000}
 .pg{page-break-after:always;direction:rtl}.pg:last-child{page-break-after:auto}h3{text-align:center;margin:6px 0}
 table.x{border-collapse:collapse;margin:0 auto;direction:ltr}table.x td{border:1px solid #000;padding:1px 4px;white-space:nowrap;text-align:left}
-table.x td:last-child{text-align:right;direction:rtl}table.is{width:100%;font-size:7.6px}table.is td{padding:1px 3px}table.sum{width:92%;font-size:11px}table.sum td{padding:3px 6px}table.cat{width:92%}
+table.x td:last-child{text-align:right;direction:rtl}table.is{width:100%;font-size:7.6px}table.is td{padding:1px 3px}table.sum{width:92%;font-size:11px}table.sum td{padding:3px 6px}table.cat{width:80%;font-size:8.5px}table.cat td{padding:0 5px}
 td.n{direction:ltr}td.b,tr.b td{font-weight:700}td.c{text-align:center!important}.up{color:#006100;background:#c6efce}.dn{color:#9c0006;background:#ffc7ce}
 tr.h td{background:#f2f2f2;font-weight:700;text-align:center}tr.s td{background:#f2f2f2}tr.g td{background:#d9ead3}tr.t td{font-size:12px}
 tr.lg td{background:#ebf1de}tr.gr td{background:#92d050}tr.or td{background:#fac090}tr.rd td{background:#ff0000;color:#fff}tr.pu td{background:#7f5fa0;color:#fff}
